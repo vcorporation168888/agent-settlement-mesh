@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AGENT SETTLEMENT MESH · MONAD TESTNET</title>
+<style>
+:root{
+  --bg:#08080e; --fill:rgba(16,16,28,.55); --edge:#16162a; --pur:#836EF9; --pur-d:#4a3f9e;
+  --txt:#ececf6; --mut:#75758f; --ok:#3ddc97; --amb:#f5a524; --red:#ff5c6c;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{height:100%;width:100%;overflow:hidden}
+body{background:var(--bg);color:var(--txt);font-family:var(--mono);font-size:13px;
+  background-image:radial-gradient(circle at 12% -12%,rgba(131,110,249,.14),transparent 52%),
+                   radial-gradient(circle at 96% 108%,rgba(131,110,249,.08),transparent 48%)}
+button{font-family:var(--mono);cursor:pointer;border:none}
+:focus-visible{outline:2px solid var(--pur);outline-offset:3px}
+
+/* bracketed corner frame, used on every panel */
+.p{position:relative;background-color:var(--fill);border:1px solid var(--edge);
+  background-repeat:no-repeat;
+  background-image:linear-gradient(var(--pur) 0 0),linear-gradient(var(--pur) 0 0),
+                   linear-gradient(var(--pur) 0 0),linear-gradient(var(--pur) 0 0),
+                   linear-gradient(var(--pur) 0 0),linear-gradient(var(--pur) 0 0),
+                   linear-gradient(var(--pur) 0 0),linear-gradient(var(--pur) 0 0);
+  background-size:15px 1px,1px 15px,15px 1px,1px 15px,15px 1px,1px 15px,15px 1px,1px 15px;
+  background-position:0 0,0 0,100% 0,100% 0,0 100%,0 100%,100% 100%,100% 100%}
+
+#app{height:100vh;height:100dvh;width:100vw;display:grid;
+  grid-template-rows:auto minmax(0,1fr) minmax(0,25vh) 34px;gap:9px;padding:9px}
+
+/* ---------------- header ---------------- */
+header{display:flex;flex-direction:column;gap:14px;padding:16px 20px}
+.hrow{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.title{font-size:clamp(15px,2.2vw,27px);font-weight:800;letter-spacing:.07em;white-space:nowrap}
+.title s{text-decoration:none;color:var(--pur)}
+.eyebrow{color:var(--mut);letter-spacing:.3em;font-size:clamp(8px,.82vw,11px);
+  margin-top:7px;white-space:nowrap}
+#badge{padding:9px 16px;letter-spacing:.13em;font-size:clamp(9px,1.05vw,13px);font-weight:700;
+  border:1px solid;white-space:nowrap}
+#badge.sim{color:var(--amb);border-color:var(--amb);background:rgba(245,165,36,.07)}
+#badge.live{color:var(--ok);border-color:var(--ok);background:rgba(61,220,151,.07)}
+#keyBtn{background:transparent;color:var(--mut);border:1px solid var(--edge);padding:13px 20px;
+  letter-spacing:.16em;font-size:12px;white-space:nowrap}
+#keyBtn:hover{color:var(--txt);border-color:var(--pur)}
+#keyBtn.loaded{color:var(--ok);border-color:var(--ok);background:rgba(61,220,151,.07)}
+#go{background:var(--pur);color:#07070d;font-weight:800;letter-spacing:.19em;
+  font-size:clamp(13px,1.4vw,17px);padding:13px clamp(20px,3.4vw,44px);white-space:nowrap;
+  box-shadow:0 0 30px rgba(131,110,249,.42)}
+#go:hover:not(:disabled){background:#9c8bff}
+#go:disabled{background:var(--pur-d);color:#cdc8f0;box-shadow:none;cursor:wait}
+
+/* ---------------- panels ---------------- */
+main{display:grid;grid-template-columns:1.02fr 1fr;gap:9px;min-height:0}
+.pan{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.ttl{display:flex;align-items:baseline;gap:10px;padding:12px 14px;border-bottom:1px solid var(--edge);
+  color:var(--mut);letter-spacing:.15em;font-size:11px;flex:0 0 auto}
+.ttl b{color:var(--pur);font-weight:400}
+.ttl u{text-decoration:none;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ttl i{font-style:normal;color:var(--pur);white-space:nowrap;letter-spacing:.12em}
+
+/* ---------------- mesh ---------------- */
+#mesh{flex:1 1 auto;min-height:0;position:relative}
+#mesh svg{position:absolute;inset:0;width:100%;height:100%}
+.ch{stroke:var(--pur);stroke-opacity:.22;stroke-width:1;stroke-dasharray:3 5}
+.chip{fill:#0d0d19;stroke:var(--pur);stroke-opacity:.5;stroke-width:1}
+.chip.hot{animation:hot .75s ease-out}
+@keyframes hot{0%{stroke-opacity:1;fill:#241f4d}100%{stroke-opacity:.5;fill:#0d0d19}}
+.cn{fill:var(--pur);font:700 8px var(--mono);letter-spacing:.1em}
+.cl{fill:var(--txt);font:700 11px var(--mono);text-anchor:middle;letter-spacing:.13em}
+.cs{fill:var(--pur);font:400 8.5px var(--mono);text-anchor:middle;letter-spacing:.1em;opacity:.85}
+.pkt{fill:#fff;filter:drop-shadow(0 0 8px var(--pur))}
+
+/* ---------------- pulse ---------------- */
+#pulseHead{display:flex;gap:12px;align-items:baseline;padding:10px 14px;border-top:1px solid var(--edge);
+  color:var(--mut);letter-spacing:.15em;font-size:11px;flex:0 0 auto}
+#pulseHead b{color:var(--pur);font-weight:400}
+#pulseHead i{font-style:normal;color:var(--pur);margin-left:auto;font-size:10px;letter-spacing:.1em}
+#pulse{flex:0 0 76px;display:flex;align-items:flex-end;gap:5px;padding:0 14px 2px;
+  border-bottom:2px solid var(--pur);box-shadow:0 6px 22px -6px var(--pur)}
+.bar{flex:1 1 0;background:linear-gradient(180deg,var(--pur),rgba(131,110,249,.15));
+  min-height:3px;animation:rise .35s ease-out}
+.bar.sim{background:linear-gradient(180deg,var(--amb),rgba(245,165,36,.12))}
+@keyframes rise{from{transform:scaleY(.05);transform-origin:bottom}to{transform:none}}
+
+/* ---------------- stream ---------------- */
+#stream{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:14px}
+#stream::-webkit-scrollbar{width:8px}
+#stream::-webkit-scrollbar-thumb{background:var(--edge)}
+#intro{color:var(--mut);font-size:clamp(11px,1.15vw,15px);line-height:2.05;letter-spacing:.04em}
+#intro em{font-style:normal;color:var(--txt);font-weight:700}
+#intro em b{color:var(--pur)}
+#intro div{margin-top:18px;border:1px solid var(--edge);padding:16px 18px;color:var(--pur);
+  letter-spacing:.13em;font-size:clamp(10px,1.05vw,13px)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:8px 9px;margin-bottom:5px;
+  border-left:2px solid var(--pur-d);background:rgba(131,110,249,.05);animation:slide .22s ease-out}
+@keyframes slide{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.row.seed{border-left-color:var(--mut);opacity:.55}
+.row.sim{border-left-color:var(--amb)}
+.row.err{border-left-color:var(--red)}
+.rp{font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp b{color:var(--pur);font-weight:600}
+.rp s{text-decoration:none;color:var(--mut);font-size:10px}
+.st{font-size:9px;letter-spacing:.08em;text-align:right;white-space:nowrap}
+.st.p{color:var(--amb)} .st.c{color:var(--ok)} .st.f{color:var(--red)}
+.rm{font-size:10px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm a{color:var(--txt);text-decoration:none;border-bottom:1px dotted var(--pur-d)}
+.rm a:hover{color:var(--pur)}
+
+/* ---------------- metrics ---------------- */
+.metrics{display:grid;grid-template-columns:1fr 1.7fr 1fr;gap:9px;min-height:0}
+.m{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  padding:0 12px;overflow:hidden}
+.m span{color:var(--pur);letter-spacing:.24em;font-size:clamp(8px,.86vw,11px);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.m strong{font-size:clamp(30px,6vw,92px);font-weight:800;line-height:.95;color:#fff;white-space:nowrap;
+  text-shadow:0 0 38px rgba(131,110,249,.5);font-variant-numeric:tabular-nums}
+.m small{color:var(--mut);letter-spacing:.2em;font-size:clamp(7px,.78vw,10px);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;max-width:100%}
+
+/* ---------------- footer bar ---------------- */
+#bar{display:flex;align-items:center;gap:clamp(10px,2.6vw,40px);padding:0 16px;
+  font-size:10.5px;color:var(--mut);letter-spacing:.14em;overflow:hidden;white-space:nowrap}
+#bar b{font-weight:700;color:var(--txt);letter-spacing:.1em}
+#bar b.amb{color:var(--amb)} #bar b.ok{color:var(--ok)}
+#msg{color:var(--amb);flex:1 1 auto;text-align:right;overflow:hidden;text-overflow:ellipsis;letter-spacing:0}
+
+/* ---------------- settings ---------------- */
+#cfg{position:fixed;inset:0;background:rgba(2,2,6,.9);display:none;align-items:center;
+  justify-content:center;z-index:9;padding:16px}
+#cfg.on{display:flex}
+.card{width:min(580px,94vw);max-height:92vh;overflow:auto;padding:26px}
+.card h2{font-size:12px;letter-spacing:.2em;color:var(--pur);margin-bottom:8px}
+.card p{color:var(--mut);font-size:11px;line-height:1.75;margin-bottom:14px}
+label{display:block;color:var(--mut);font-size:10px;letter-spacing:.16em;margin:13px 0 6px}
+input{width:100%;background:#05050a;border:1px solid var(--edge);color:var(--txt);padding:12px;
+  font-family:var(--mono);font-size:13px}
+input:focus{border-color:var(--pur);outline:none}
+.acts{display:flex;gap:9px;margin-top:20px;flex-wrap:wrap}
+.acts button{padding:12px 17px;letter-spacing:.14em;font-size:11px}
+.pri{background:var(--pur);color:#07070d;font-weight:700;flex:1 1 190px}
+.sec{background:transparent;color:var(--mut);border:1px solid var(--edge)}
+#cfgMsg{margin-top:12px;font-size:11px;color:var(--ok);min-height:16px;word-break:break-word}
+#cfgMsg.bad{color:var(--red)}
+
+@media (max-width:820px){ #pulse{flex-basis:56px} }
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header class="p">
+    <div class="hrow">
+      <div>
+        <div class="title">AGENT SETTLEMENT <s>MESH</s></div>
+        <div class="eyebrow">MONAD BLITZ TORONTO · CHAIN 10143</div>
+      </div>
+      <div id="badge" class="sim">● OFFLINE · NOT ON-CHAIN</div>
+    </div>
+    <div class="hrow">
+      <button id="keyBtn" aria-label="Open session settings">⚙ KEY · NONE LOADED</button>
+      <button id="go">GO LIVE</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="p pan">
+      <div class="ttl"><b>//</b><u>AGENT MESH · 5 NODES · 8 CHANNELS</u><i id="meshState">IDLE</i></div>
+      <div id="mesh">
+        <svg viewBox="0 0 620 420" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Agent mesh">
+          <g id="chans"></g><g id="chips"></g><g id="pkts"></g>
+        </svg>
+      </div>
+      <div id="pulseHead"><b>//</b>SETTLEMENT PULSE<i>TALLER = FASTER FINALITY</i></div>
+      <div id="pulse"></div>
+    </section>
+
+    <section class="p pan">
+      <div class="ttl"><b>//</b><u>SETTLEMENT STREAM</u><i id="streamState">0 / 12 · SESSION 0</i></div>
+      <div id="stream">
+        <div id="intro">
+          Five autonomous agents. Every call between them is a payment.<br>
+          Twelve of those calls settle as <em><b>real transactions on Monad testnet</b></em>.<br>
+          Every hash below links straight to the explorer — verify it live.
+          <div>▲ HIT GO LIVE, TOP LEFT</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="metrics">
+    <div class="m p"><span>SETTLED CALLS</span><strong id="mSet">0</strong><small>AGENT-TO-AGENT</small></div>
+    <div class="m p"><span>TOTAL GAS</span><strong id="mGas">0.000000</strong><small>MON</small></div>
+    <div class="m p"><span>AVG FINALITY</span><strong id="mFin">—</strong><small>SECONDS · MONAD SPEC 0.6s</small></div>
+  </div>
+
+  <div id="bar" class="p">
+    <span>CHAIN <b>10143</b></span>
+    <span>ENV <b id="cEnv" class="amb">OFFLINE</b></span>
+    <span>RPC <b id="cRpc">not connected</b></span>
+    <span>CALLS <b id="cCalls">0</b></span>
+    <span>UNIT COST <b id="cUnit">—</b></span>
+    <span>1 MON ≈ <b id="cCap">—</b> CALLS</span>
+    <span id="msg"></span>
+  </div>
+</div>
+
+<div id="cfg" role="dialog" aria-modal="true" aria-label="Session settings">
+  <div class="card p">
+    <h2>// SESSION KEY</h2>
+    <p>Paste a throwaway Monad testnet key. Held in memory only — never stored, never logged, never
+       shown again. Close the tab and it is gone. The orchestrator funds four ephemeral agent wallets
+       at run time, so only this one key needs a balance — about 0.05 MON covers a full run.</p>
+    <label for="pk">ORCHESTRATOR PRIVATE KEY</label>
+    <input id="pk" type="password" autocomplete="off" spellcheck="false" placeholder="0x…">
+    <label for="rpc">RPC ENDPOINT</label>
+    <input id="rpc" type="text" autocomplete="off" spellcheck="false">
+    <div id="cfgMsg"></div>
+    <div class="acts">
+      <button class="pri" id="save">LOAD KEY &amp; CONNECT</button>
+      <button class="sec" id="clr">FORGET KEY</button>
+      <button class="sec" id="close">CLOSE</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =============== CONSTANTS =============== */
+var RPC_DEFAULT = "https://testnet-rpc.monad.xyz/";
+var CHAIN_ID = 10143;
+var EXPLORER = "https://testnet.monadexplorer.com";
+var SDK_URLS = ["https://esm.sh/ethers@6.13.4", "https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm"];
+var FUND_MON = "0.02", PAY_MON = "0.0001", GAS = 21000n;
+var SIM_FEE = 21000n * 52000000000n;
+var NS = "http://www.w3.org/2000/svg";
+
+var AGENTS = [
+  { id:"ORCHESTRATOR", role:"planner",    x:310, y:210 },
+  { id:"RESEARCH",     role:"data",       x:310, y:62  },
+  { id:"PRICING",      role:"quotes",     x:505, y:210 },
+  { id:"RISK",         role:"guardrail",  x:310, y:358 },
+  { id:"EXECUTION",    role:"settlement", x:115, y:210 }
+];
+var CHANNELS = [[0,1],[0,2],[0,3],[0,4],[1,2],[2,3],[3,4],[4,1]];
+var ROUTE = [
+  [0,1,"market_scan"],  [1,2,"quote_spread"],  [2,3,"risk_check"],
+  [3,4,"exec_order"],   [4,0,"settle_report"], [0,2,"reprice_ask"],
+  [2,3,"var_model"],    [3,4,"hedge_leg"],     [4,1,"fill_stream"],
+  [1,0,"insight_fee"],  [0,4,"priority_route"],[4,3,"post_trade"]
+];
+
+/* =============== STATE =============== */
+var eth = null;
+var S = { pk:null, addr:null, rpc:RPC_DEFAULT, provider:null, live:false, simRun:false, running:false, session:0,
+          done:0, gasAll:0n, gasCalls:0n, times:[], misses:0 };
+
+var $ = function(id){ return document.getElementById(id); };
+var sleep = function(ms){ return new Promise(function(r){ setTimeout(r, ms); }); };
+var shrink = function(h){ return h.slice(0,10) + "…" + h.slice(-8); };
+var clock = function(){ return new Date().toISOString().slice(11,19); };
+function race(p, ms, tag){
+  return Promise.race([p, new Promise(function(_, rej){
+    setTimeout(function(){ rej(new Error(tag + " timeout")); }, ms);
+  })]);
+}
+function fmtMon(wei, dp){
+  var u = wei / 1000000n;
+  return (u / 1000000000000n).toString() + "." +
+         (u % 1000000000000n).toString().padStart(12,"0").slice(0, dp || 6);
+}
+
+/* =============== SDK LOADER (never blocks the UI) =============== */
+async function loadSdk(){
+  if (eth) return true;
+  for (var i = 0; i < SDK_URLS.length; i++){
+    try{
+      var mod = await race(import(SDK_URLS[i]), 12000, "sdk");
+      eth = mod.ethers || mod;
+      if (eth && eth.JsonRpcProvider) return true;
+    } catch(e){ /* fall through to the next mirror */ }
+  }
+  return false;
+}
+
+/* =============== MESH =============== */
+function drawMesh(){
+  var cg = $("chans"), pg = $("chips"), i;
+  for (i = 0; i < CHANNELS.length; i++){
+    var a = AGENTS[CHANNELS[i][0]], b = AGENTS[CHANNELS[i][1]];
+    var l = document.createElementNS(NS,"line");
+    l.setAttribute("x1",a.x); l.setAttribute("y1",a.y);
+    l.setAttribute("x2",b.x); l.setAttribute("y2",b.y);
+    l.setAttribute("class","ch"); cg.appendChild(l);
+  }
+  for (i = 0; i < AGENTS.length; i++){
+    var n = AGENTS[i];
+    var r = document.createElementNS(NS,"rect");
+    r.setAttribute("x", n.x - 66); r.setAttribute("y", n.y - 25);
+    r.setAttribute("width",132); r.setAttribute("height",50); r.setAttribute("rx",3);
+    r.setAttribute("class","chip"); r.id = "chip" + i; pg.appendChild(r);
+    var num = document.createElementNS(NS,"text");
+    num.setAttribute("x", n.x - 58); num.setAttribute("y", n.y - 11);
+    num.setAttribute("class","cn"); num.textContent = "0" + (i + 1); pg.appendChild(num);
+    var lab = document.createElementNS(NS,"text");
+    lab.setAttribute("x", n.x); lab.setAttribute("y", n.y + 3);
+    lab.setAttribute("class","cl"); lab.textContent = n.id; pg.appendChild(lab);
+    var sub = document.createElementNS(NS,"text");
+    sub.setAttribute("x", n.x); sub.setAttribute("y", n.y + 17);
+    sub.setAttribute("class","cs"); sub.textContent = n.role; pg.appendChild(sub);
+  }
+}
+function flash(i){
+  var c = $("chip" + i); if (!c) return;
+  c.classList.remove("hot"); void c.getBoundingClientRect(); c.classList.add("hot");
+}
+var pkts = [], raf = null;
+function firePacket(a, b){
+  var c = document.createElementNS(NS,"circle");
+  c.setAttribute("r",5.5); c.setAttribute("class","pkt"); $("pkts").appendChild(c);
+  pkts.push({ a:a, b:b, el:c, t0:performance.now(), dur:820 });
+  flash(a);
+  if (raf === null) raf = requestAnimationFrame(step);
+}
+function step(now){
+  for (var i = pkts.length - 1; i >= 0; i--){
+    var p = pkts[i], k = (now - p.t0) / p.dur;
+    if (k >= 1){ p.el.remove(); pkts.splice(i,1); flash(p.b); continue; }
+    var A = AGENTS[p.a], B = AGENTS[p.b];
+    p.el.setAttribute("cx", A.x + (B.x - A.x) * k);
+    p.el.setAttribute("cy", A.y + (B.y - A.y) * k);
+  }
+  raf = pkts.length ? requestAnimationFrame(step) : null;
+}
+function addBar(ms, sim){
+  var host = $("pulse");
+  var b = document.createElement("div");
+  b.className = "bar" + (sim ? " sim" : "");
+  b.style.height = Math.max(6, Math.min(100, 100 - ms / 40)) + "%";
+  b.title = Math.round(ms) + "ms";
+  host.appendChild(b);
+  while (host.children.length > 16) host.firstChild.remove();
+}
+
+/* =============== UI =============== */
+function chip(id, v){ var e = $(id); if (e) e.textContent = v; }
+function warn(m){ $("msg").textContent = m || ""; }
+/* The badge states what the rows on screen actually are — not merely whether the
+   RPC answered. A reachable node with no key still cannot settle anything, and a
+   green light above simulated rows would be a lie to the room. */
+function renderKeyBtn(){
+  var b = $("keyBtn");
+  if (S.pk && S.addr){
+    b.textContent = "⚙ KEY · " + S.addr.slice(0,6) + "…" + S.addr.slice(-4);
+    b.className = "loaded";
+  } else {
+    b.textContent = "⚙ KEY · NONE LOADED";
+    b.className = "";
+  }
+}
+function renderBadge(note){
+  var b = $("badge"), env = $("cEnv"), green = false, txt, envTxt;
+  if (S.simRun){ txt = "● SIMULATED · NOT ON-CHAIN"; envTxt = "SIMULATED"; }
+  else if (S.live && S.pk){ green = true; txt = "● LIVE · MONAD TESTNET"; envTxt = "MONAD TESTNET"; }
+  else if (S.live){ txt = "● RPC LIVE · NO KEY LOADED"; envTxt = "RPC ONLY"; }
+  else { txt = "● OFFLINE · NOT ON-CHAIN"; envTxt = "OFFLINE"; }
+  b.className = green ? "live" : "sim";
+  b.textContent = txt;
+  env.className = green ? "ok" : "amb";
+  env.textContent = envTxt;
+  if (note) warn(note);
+}
+function addRow(from, to, svc, kind){
+  var intro = $("intro"); if (intro) intro.remove();
+  var d = document.createElement("div");
+  d.className = "row" + (kind === "sim" ? " sim" : kind === "seed" ? " seed" : "");
+  d.innerHTML = '<div class="rp"><b>' + from + '</b> → <b>' + to + '</b> <s>' + svc + '()</s></div>' +
+                '<div class="st p">PENDING</div>' +
+                '<div class="rm">' + clock() + ' · <span class="h">awaiting hash…</span></div>';
+  var host = $("stream");
+  host.prepend(d);
+  while (host.children.length > 26) host.lastChild.remove();
+  var hEl = d.querySelector(".h"), sEl = d.querySelector(".st");
+  return {
+    hash: function(h, onchain){
+      if (onchain){
+        var a = document.createElement("a");
+        a.href = EXPLORER + "/tx/" + h; a.target = "_blank"; a.rel = "noopener";
+        a.textContent = shrink(h); hEl.replaceWith(a);
+      } else { hEl.textContent = shrink(h) + " · SIMULATED HASH"; }
+    },
+    relabel: function(t){ var e = d.querySelector(".rp s"); if (e) e.textContent = t + "()"; },
+    ok: function(){ sEl.className = "st c"; sEl.textContent = "CONFIRMED"; },
+    fail: function(m){ d.classList.add("err"); sEl.className = "st f"; sEl.textContent = "FAILED"; warn(m); }
+  };
+}
+function settled(ms, fee, isCall, sim){
+  S.gasAll += fee;
+  if (isCall){ S.done++; S.times.push(ms); S.gasCalls += fee; addBar(ms, sim); }
+  chip("mSet", S.done);
+  chip("mGas", fmtMon(S.gasAll, 6));
+  chip("cCalls", S.done);
+  chip("streamState", S.done + " / 12 · SESSION " + S.session);
+  if (S.times.length){
+    var sum = 0, i;
+    for (i = 0; i < S.times.length; i++) sum += S.times[i];
+    chip("mFin", (sum / S.times.length / 1000).toFixed(2));
+  }
+  if (S.done > 0){
+    var unit = S.gasCalls / BigInt(S.done);
+    chip("cUnit", fmtMon(unit, 6) + " MON");
+    chip("cCap", unit > 0n ? (1000000000000000000n / unit).toString() : "—");
+  }
+}
+function resetRun(){
+  stopPolling(); PEND = {};
+  S.simRun = false; renderBadge();
+  S.done = 0; S.gasAll = 0n; S.gasCalls = 0n; S.times = [];
+  $("stream").innerHTML = ""; $("pulse").innerHTML = "";
+  chip("mSet","0"); chip("mGas","0.000000"); chip("mFin","—");
+  chip("cCalls","0"); chip("cUnit","—"); chip("cCap","—");
+  chip("streamState","0 / 12 · SESSION " + S.session);
+  warn("");
+}
+
+/* =============== SHARED RECEIPT POLLER =============== */
+/* One timer for every pending hash. All lookups fire in the same tick so ethers
+   coalesces them into a single JSON-RPC batch — keeps us far under the public
+   endpoint's rate limit instead of one independent poller per transaction. */
+var PEND = {}, pollTimer = null;
+function stopPolling(){ if (pollTimer !== null){ clearInterval(pollTimer); pollTimer = null; } }
+function awaitReceipt(hash, ms){
+  return new Promise(function(res, rej){
+    PEND[hash] = { res:res, rej:rej, deadline: Date.now() + (ms || 45000) };
+    if (pollTimer === null) pollTimer = setInterval(pollReceipts, 800);
+  });
+}
+function pollReceipts(){
+  var hashes = Object.keys(PEND);
+  if (!hashes.length){ stopPolling(); return; }
+  var now = Date.now();
+  hashes.forEach(function(h){
+    var slot = PEND[h];
+    /* The deadline is checked here, in the poller body — never inside the RPC
+       callback. If the endpoint rate-limits or errors on every call, the reject
+       path must still fire, otherwise the whole run hangs with no way out. */
+    if (now > slot.deadline){
+      delete PEND[h];
+      slot.rej(new Error("receipt timeout — transaction not mined in time"));
+      return;
+    }
+    if (!S.provider) return;
+    S.provider.getTransactionReceipt(h).then(function(rc){
+      if (PEND[h] && rc){ delete PEND[h]; slot.res(rc); }
+    }, function(){ /* transient hiccup; the deadline above is what ends this */ });
+  });
+}
+
+/* =============== CHAIN =============== */
+function human(e){
+  var raw = (e && (e.shortMessage || e.message)) || String(e);
+  var m = raw.toLowerCase();
+  if (m.indexOf("reserve balance") >= 0) return "Reverted: sender balance is under Monad 10 MON reserve. Top the wallet above 10 MON for full-speed settlement.";
+  if (m.indexOf("insufficient") >= 0) return "Insufficient MON. Top up the orchestrator wallet from the Monad faucet.";
+  if (m.indexOf("nonce") >= 0 || m.indexOf("already known") >= 0) return "Nonce conflict. Another session is using this key — wait a moment and retry.";
+  if (m.indexOf("timeout") >= 0) return "RPC timed out. Check the network or switch endpoint under KEY.";
+  if (m.indexOf("invalid") >= 0 && m.indexOf("key") >= 0) return "Invalid private key.";
+  if (m.indexOf("underpriced") >= 0 || m.indexOf("fee cap") >= 0) return "Fee too low for current network conditions. Retry.";
+  if (m.indexOf("rate") >= 0 || m.indexOf("429") >= 0) return "RPC rate limit hit. Switch to another endpoint under KEY.";
+  if (m.indexOf("failed to fetch") >= 0 || m.indexOf("network") >= 0) return "Network interrupted.";
+  if (m.indexOf("coalesce") >= 0 || m.indexOf("batch") >= 0) return "RPC refused this send. Press GO LIVE again — settled rows above are real.";
+  if (m.indexOf("broadcast") >= 0) return "RPC did not accept the transaction in time. Retry, or switch endpoint under KEY.";
+  return raw.length > 90 ? raw.slice(0, 90) + "…" : raw;
+}
+async function connect(){
+  if (!eth && !(await loadSdk())){
+    S.live = false; renderBadge("ethers CDN unreachable — simulation only."); return false;
+  }
+  try{
+    var p = new eth.JsonRpcProvider(S.rpc, { chainId:CHAIN_ID, name:"monad-testnet" },
+      { staticNetwork:true, batchMaxCount:1, cacheTimeout:600 });
+    var bn = await race(p.getBlockNumber(), 7000, "RPC");
+    S.provider = p; S.live = true; S.misses = 0;
+    chip("cRpc", "block #" + bn);
+    renderBadge(); return true;
+  } catch(e){
+    S.provider = null; S.live = false; renderBadge("RPC unreachable — " + human(e)); return false;
+  }
+}
+async function heartbeat(){
+  if (!S.provider) return;
+  try{
+    var bn = await race(S.provider.getBlockNumber(), 5000, "RPC");
+    chip("cRpc", "block #" + bn);
+    S.misses = 0;
+    if (!S.live){ S.live = true; renderBadge(); }
+  } catch(e){
+    if (++S.misses >= 2 && S.live){ S.live = false; renderBadge("Connection lost — falling back to simulation."); }
+  }
+}
+async function feeParams(){
+  var base, prio;
+  try{
+    var f = await race(S.provider.getFeeData(), 6000, "fee");
+    base = f.maxFeePerGas || eth.parseUnits("60","gwei");
+    prio = f.maxPriorityFeePerGas || eth.parseUnits("2","gwei");
+  } catch(e){
+    base = eth.parseUnits("60","gwei"); prio = eth.parseUnits("2","gwei");
+  }
+  var max = base * 2n;                   /* measured effective price on testnet ran well */
+  if (max < prio) max = prio * 2n;       /* above a 50% cushion, so allow a full 2x */
+  return { max: max, prio: prio };
+}
+async function rawSend(wallet, to, value, nonce, fee){
+  /* Sign once. The raw payload is deterministic, so re-broadcasting it is safe
+     and always yields the same hash — which makes a retry free of side effects. */
+  var signed = await wallet.signTransaction({
+    to: to, value: value, nonce: nonce, gasLimit: GAS, chainId: CHAIN_ID, type: 2,
+    maxFeePerGas: fee.max, maxPriorityFeePerGas: fee.prio
+  });
+  for (var k = 0; k < 4; k++){
+    try{
+      /* Bounded: a hung eth_sendRawTransaction must never freeze the run. */
+      return await race(S.provider.broadcastTransaction(signed), 12000, "broadcast");
+    } catch(e){
+      var m = String((e && (e.shortMessage || e.message)) || e).toLowerCase();
+      /* The node already has it — that is a success, not a failure. */
+      if (m.indexOf("already known") >= 0 || m.indexOf("known transaction") >= 0){
+        return { hash: eth.keccak256(signed) };
+      }
+      if (k === 3) throw e;
+      await sleep(700 + k * 900);
+    }
+  }
+}
+function feeOf(rc){ return (rc.gasUsed || GAS) * (rc.gasPrice || 0n); }
+
+/* =============== RUNS =============== */
+/* One transaction's receipt stage. Kept separate from the broadcast so a lane can
+   keep moving while earlier transactions are still confirming. */
+/* One transaction's receipt stage, kept separate from the broadcast so a queue can
+   keep moving while earlier transactions are still confirming. */
+function trackLeg(row, hash, isCall, t0, ms){
+  return awaitReceipt(hash, ms).then(function(rc){
+    /* A receipt only proves inclusion. Status is what proves it did anything. */
+    if (!rc || rc.status !== 1) throw new Error("reserve balance violation");
+    row.ok(); settled(isCall ? (performance.now() - t0) : 0, feeOf(rc), isCall, false);
+    return true;
+  }, function(e){ row.fail(human(e)); return false; });
+}
+
+/* Two accounts may broadcast at once, but a single account must not: both callers
+   would read the same nonce. Each lane therefore runs its sends through a chain. */
+var laneLock = [null, null, null, null, null];
+function withLane(lane, fn){
+  var next = (laneLock[lane] || Promise.resolve()).then(fn, fn);
+  laneLock[lane] = next.then(function(){}, function(){});
+  return next;
+}
+
+/* Claims a nonce, broadcasts, and advances the lane's cursor ONLY once the node has
+   accepted the transaction, so a rejected send leaves no hole for the transactions
+   behind it to queue against forever. Reports the outcome rather than touching the
+   row, so the caller can decide whether a failure is final. */
+function broadcastLeg(wallet, lane, cursor, to, value, fee){
+  return withLane(lane, async function(){
+    var nonce = cursor[lane];
+    try{
+      var r = await rawSend(wallet, to, value, nonce, fee);
+      cursor[lane] = nonce + 1;
+      return { hash: r.hash };
+    } catch(e){ return { err: human(e) }; }
+  });
+}
+
+/* One reading can come from a node that happens to be ahead of its peers, so require
+   two in a row before trusting that an agent wallet is spendable everywhere. */
+async function waitForBalance(addr, min, ms){
+  var until = Date.now() + (ms || 12000), hits = 0;
+  while (Date.now() < until){
+    try{ hits = ((await S.provider.getBalance(addr)) >= min) ? hits + 1 : 0; }
+    catch(e){ /* transient - keep waiting */ }
+    if (hits >= 2) return true;
+    await sleep(700);
+  }
+  return false;
+}
+
+async function runOnChain(){
+  S.simRun = false; renderBadge();
+  var FUND = eth.parseEther(FUND_MON), PAY = eth.parseEther(PAY_MON);
+  var RESERVE = eth.parseEther("10"), ROUND = 1700;
+  var treasury = new eth.Wallet(S.pk, S.provider);
+
+  var fee = await feeParams();
+  var need = FUND * 4n + GAS * fee.max * 8n + PAY * 3n;
+  var bal = await race(S.provider.getBalance(treasury.address), 8000, "balance");
+  if (bal < need) throw new Error("insufficient funds: need about " + fmtMon(need, 4) + " MON");
+
+  /* Monad holds a 10 MON reserve per account. An account ending below the reserve
+     only gets its FIRST transaction per 3-block window executed; the rest are
+     included but revert. Under the reserve we send at most one per account per round. */
+  var burst = (bal - need) >= RESERVE;
+  var agents = [treasury], funded = [true, false, false, false, false], i;
+  for (i = 1; i < 5; i++) agents.push(eth.Wallet.createRandom().connect(S.provider));
+
+  laneLock = [null, null, null, null, null];
+  var cursor = [await race(S.provider.getTransactionCount(treasury.address, "pending"), 8000, "nonce"),
+                0, 0, 0, 0];
+
+  /* phase 1 - provision the four ephemeral agent wallets */
+  chip("meshState", burst ? "PROVISIONING" : "PROVISIONING · RESERVE-PACED");
+  var seedTrack = [];
+  for (i = 1; i < 5; i++){
+    if (!burst && i > 1) await sleep(ROUND);
+    var srow = addRow("ORCHESTRATOR", AGENTS[i].id, "agent_provision", "seed");
+    var sres = await broadcastLeg(treasury, 0, cursor, agents[i].address, FUND, fee);
+    if (sres.hash){ srow.hash(sres.hash, true); seedTrack.push(trackLeg(srow, sres.hash, false, 0, 25000)); }
+    else { srow.fail(sres.err); seedTrack.push(Promise.resolve(false)); }
+  }
+  (await Promise.all(seedTrack)).forEach(function(v, k){ funded[k + 1] = v; });
+
+  chip("meshState", "CONFIRMING BALANCES");
+  var seen = await Promise.all(agents.slice(1).map(function(w, k){
+    return funded[k + 1] ? waitForBalance(w.address, FUND / 2n, 11000) : Promise.resolve(false);
+  }));
+  seen.forEach(function(v, k){ if (!v) funded[k + 1] = false; });
+  /* Small settle window: the funding is visible, give the rest of the endpoint's
+     nodes a moment to agree before anyone spends. */
+  await sleep(1200);
+
+  /* phase 2 - one queue per paying account. Queues run concurrently, which is the
+     parallelism worth showing; inside a queue each send waits for the one before it
+     so the nonces stay contiguous. If an agent's own wallet will not broadcast, the
+     orchestrator settles that call instead and the row is relabelled to say so, so a
+     call is never dropped and the feed never claims a sender that did not sign. */
+  chip("meshState", "SETTLING");
+  var queues = [[], [], [], [], []];
+  ROUTE.forEach(function(leg){
+    var a = leg[0], own = funded[a], from = own ? a : 0;
+    queues[from].push({ a:a, b:leg[1], svc:leg[2], proxy:!own });
+  });
+  await Promise.allSettled(queues.map(function(q, lane){
+    return (async function(){
+      var pace = (lane === 0 && burst) ? 0 : ROUND, track = [], k;
+      for (k = 0; k < q.length; k++){
+        var j = q[k];
+        if (k && pace) await sleep(pace);
+        var row = addRow(AGENTS[j.a].id, AGENTS[j.b].id,
+                         j.svc + (j.proxy ? "  · via ORCHESTRATOR" : ""), "chain");
+        var t0 = performance.now(), to = agents[j.b].address;
+        var res = await broadcastLeg(agents[lane], lane, cursor, to, PAY, fee);
+        if (!res.hash && lane !== 0){
+          /* The agent's own wallet was refused. Settle it from the orchestrator and
+             say so on the row rather than losing the call. */
+          row.relabel(j.svc + "  · via ORCHESTRATOR");
+          res = await broadcastLeg(treasury, 0, cursor, to, PAY, fee);
+        }
+        if (res.hash){
+          row.hash(res.hash, true); firePacket(j.a, j.b);
+          track.push(trackLeg(row, res.hash, true, t0, 45000));
+        } else row.fail(res.err);
+      }
+      await Promise.all(track);
+    })();
+  }));
+  chip("meshState", S.done ? "SETTLED ON MONAD" : "NO CALLS SETTLED");
+}
+
+async function runSimulated(){
+  S.simRun = true; renderBadge();
+  chip("meshState", "SIMULATING");
+  var pending = [], i, j;
+  for (i = 0; i < ROUTE.length; i++){
+    var a = ROUTE[i][0], b = ROUTE[i][1];
+    var row = addRow(AGENTS[a].id, AGENTS[b].id, ROUTE[i][2], "sim");
+    firePacket(a, b);
+    var bytes = crypto.getRandomValues(new Uint8Array(32)), hex = "0x";
+    for (j = 0; j < 32; j++) hex += bytes[j].toString(16).padStart(2,"0");
+    row.hash(hex, false);
+    var lat = 420 + Math.random() * 900;
+    pending.push(function(r, l){
+      return new Promise(function(res){
+        setTimeout(function(){ r.ok(); settled(l, SIM_FEE, true, true); res(); }, l);
+      });
+    }(row, lat));
+    await sleep(130);
+  }
+  await Promise.all(pending);
+  chip("meshState", "SIMULATED ONLY");
+}
+
+async function goLive(){
+  if (S.running) return;
+  S.running = true; S.session++; $("go").disabled = true; $("go").textContent = "RUNNING…";
+  resetRun();
+  var online = await connect();
+  try{
+    if (online && S.pk) await runOnChain();
+    else {
+      warn(S.pk ? "RPC unreachable — running simulated."
+                : "No key loaded — running simulated. Open KEY to go on-chain.");
+      await runSimulated();
+    }
+  } catch(e){
+    if (S.done === 0 && !$("stream").querySelector(".row")){
+      warn(human(e) + " Falling back to simulation.");
+      await runSimulated();
+    } else {
+      /* Real calls already settled this session — mixing simulated rows in would
+         corrupt the feed and the metrics. Stop honestly instead. */
+      warn(human(e) + " Run stopped — on-chain results above are real.");
+      chip("meshState", "RUN INCOMPLETE");
+    }
+  }
+  S.running = false; $("go").disabled = false; $("go").textContent = "GO LIVE";
+}
+
+/* =============== SETTINGS =============== */
+function openCfg(){ disarmClear(); $("cfg").classList.add("on"); $("rpc").value = S.rpc; $("pk").focus(); }
+function closeCfg(){ disarmClear(); $("cfg").classList.remove("on"); $("pk").value = ""; }
+async function saveCfg(){
+  var msg = $("cfgMsg"), raw = $("pk").value.trim();
+  S.rpc = $("rpc").value.trim() || RPC_DEFAULT;
+  if (raw){
+    if (!(await loadSdk())){
+      msg.className = "bad";
+      msg.textContent = "ethers CDN unreachable — cannot go on-chain from this network."; return;
+    }
+    try{
+      if (/^[0-9a-fA-F]{64}$/.test(raw)) raw = "0x" + raw;
+      var w = new eth.Wallet(raw);
+      S.pk = raw; S.addr = w.address; $("pk").value = ""; renderKeyBtn();
+      msg.className = "";
+      msg.textContent = "KEY LOADED · " + shrink(w.address) + " · held in memory only";
+    } catch(e){
+      msg.className = "bad";
+      msg.textContent = "Invalid private key. Paste the 0x… hex key, nothing else."; return;
+    }
+  }
+  var ok = await connect();
+  if (!ok && !msg.classList.contains("bad")){
+    msg.className = "bad"; msg.textContent = "RPC unreachable at " + S.rpc;
+    return;
+  }
+  /* Report the balance right here, so nobody has to leave the page to find out
+     whether a run can actually settle. */
+  if (ok && S.pk){
+    try{
+      var bal = await race(S.provider.getBalance(S.addr), 8000, "balance");
+      var enough = bal >= eth.parseEther("0.06");
+      msg.className = enough ? "" : "bad";
+      msg.textContent = "KEY LOADED · " + shrink(S.addr) + " · balance " + fmtMon(bal, 4) + " MON · "
+        + (enough ? "enough for a full run" : "short — a full run needs about 0.052 MON, top up at the faucet");
+    } catch(e){ /* leave the KEY LOADED message as it stands */ }
+  }
+}
+var clrArmed = false;
+function disarmClear(){ clrArmed = false; $("clr").textContent = "FORGET KEY"; }
+function clearKey(){
+  var msg = $("cfgMsg");
+  if (!S.pk){ msg.className = ""; msg.textContent = "No key is loaded."; return; }
+  if (!clrArmed){
+    clrArmed = true; $("clr").textContent = "CONFIRM FORGET";
+    msg.className = "bad"; msg.textContent = "This drops the loaded key. Click again to confirm.";
+    return;
+  }
+  S.pk = null; S.addr = null; $("pk").value = "";
+  disarmClear(); renderKeyBtn(); renderBadge();
+  msg.className = ""; msg.textContent = "Key forgotten. Paste one again to go on-chain.";
+}
+
+/* =============== BOOT =============== */
+drawMesh();
+renderKeyBtn();
+$("rpc").value = RPC_DEFAULT;
+$("go").addEventListener("click", goLive);
+$("keyBtn").addEventListener("click", openCfg);
+$("close").addEventListener("click", closeCfg);
+$("save").addEventListener("click", saveCfg);
+$("clr").addEventListener("click", clearKey);
+$("pk").addEventListener("keydown", function(e){ if (e.key === "Enter") saveCfg(); });
+document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeCfg(); });
+connect();
+setInterval(heartbeat, 3000);
+</script>
+</body>
+</html>
